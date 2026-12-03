@@ -41,4 +41,4 @@ Packet analysis, log analysis, digital forensics, evidence handling (hash verifi
 
 ## Author
 
-[Your name] · Tekloomy Cyber Security Internship
+Arjun Parihar · Tekloomy Cyber Security Internship
