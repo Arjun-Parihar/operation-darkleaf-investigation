@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Operation DarkLeaf – Incident Investigation</title>
+<meta name="description" content="Network, log and disk forensics investigation of a simulated breach at BrightLeaf Organics.">
+<style>
+:root{--bg:#f6f8fa;--card:#fff;--ink:#1b2733;--muted:#5b6770;--navy:#0b2545;--teal:#0e8a96;--line:#d5dee4;--soft:#eef4f6;--red:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1620;--card:#162331;--ink:#e6edf3;--muted:#9fb0bf;--navy:#cfe3f5;--teal:#4fd1dd;--line:#2a3b4d;--soft:#1b2c3d;--red:#ff7b6b}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+header{background:var(--navy);color:#fff;padding:56px 20px 48px}
+@media (prefers-color-scheme:dark){header{background:#0b2545;color:#fff}}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+header .wrap{padding:0}
+.tag{letter-spacing:.14em;font-size:.8rem;color:#7fd6de;font-weight:700}
+h1{font-size:clamp(2rem,6vw,3rem);margin:.3em 0 .2em}
+header p{margin:0;color:#c9d6df;max-width:640px}
+nav{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);z-index:5}
+nav .wrap{display:flex;gap:18px;overflow-x:auto;padding:12px 20px;white-space:nowrap}
+nav a{color:var(--muted);text-decoration:none;font-size:.92rem}
+nav a:hover{color:var(--teal)}
+section{padding:36px 0 8px}
+h2{color:var(--navy);font-size:1.5rem;border-bottom:3px solid var(--teal);display:inline-block;padding-bottom:4px;margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.card b{display:block;color:var(--teal);font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--card);border:1px solid var(--line);font-size:.95rem}
+th{background:#0b2545;color:#fff;text-align:left;padding:10px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+code{background:var(--soft);padding:1px 6px;border-radius:5px;font-size:.9em;word-break:break-all}
+.timeline{list-style:none;margin:0;padding:0;border-left:3px solid var(--line)}
+.timeline li{position:relative;padding:0 0 18px 22px}
+.timeline li::before{content:"";position:absolute;left:-9px;top:6px;width:15px;height:15px;border-radius:50%;background:var(--teal);border:3px solid var(--bg)}
+.timeline li.hot::before{background:var(--red)}
+.timeline time{font-weight:700;color:var(--navy)}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+figure img{width:100%;display:block;cursor:zoom-in}
+figcaption{padding:10px 14px;color:var(--muted);font-size:.88rem}
+.note{background:var(--soft);border-left:4px solid var(--teal);padding:12px 16px;border-radius:6px;color:var(--muted)}
+.btn{display:inline-block;background:var(--teal);color:#06222a;font-weight:700;text-decoration:none;padding:10px 18px;border-radius:8px}
+footer{padding:36px 20px;color:var(--muted);font-size:.9rem;text-align:center}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="tag">TEKLOOMY CYBER SECURITY INTERNSHIP · FINAL CHALLENGE</div>
+<h1>Operation DarkLeaf</h1>
+<p>An end-to-end investigation of a simulated breach at BrightLeaf Organics, built from a packet capture, an SSH log and a disk image.</p>
+</div></header>
+<nav><div class="wrap"><a href="#overview">Overview</a><a href="#facts">Key facts</a><a href="#timeline">Log timeline</a><a href="#evidence">Evidence</a><a href="#report">Full report</a></div></nav>
+
+<main class="wrap">
+<section id="overview"><h2>Overview</h2>
+<div class="grid">
+<div class="card"><b>Phase 1</b>Network forensics with Wireshark</div>
+<div class="card"><b>Phase 2</b>SSH log analysis</div>
+<div class="card"><b>Phase 3</b>Disk forensics with Autopsy</div>
+<div class="card"><b>Phase 4</b>Connecting the evidence</div>
+<div class="card"><b>Phase 5</b>Report and defence</div>
+</div>
+<p class="note" style="margin-top:16px">All work was done on the provided training evidence and my own lab VM. Sensitive values (password, flag) are redacted on this page.</p>
+</section>
+
+<section id="facts"><h2>Key facts from the evidence</h2>
+<div class="scroll"><table>
+<tr><th>Source</th><th>What the evidence shows</th></tr>
+<tr><td>Packet capture</td><td><code>10.10.0.50</code> scanned 12 TCP ports on <code>10.10.0.20</code>. Ports 21, 22 and 445 replied as open.</td></tr>
+<tr><td>Packet capture</td><td>An FTP login for <code>backup_svc</code> crossed the network in plain text (password redacted).</td></tr>
+<tr><td>Packet capture</td><td><code>10.10.0.12</code> sent 15 requests to <code>45.77.201.9</code> at about 20-second intervals. A Base64 header value decodes to <code>update.darkleaf-c2.net</code>.</td></tr>
+<tr><td>SSH log</td><td>10 failed logins from <code>45.77.201.9</code>, then a successful login for <code>backup_svc</code>.</td></tr>
+<tr><td>SSH log</td><td>The account ran <code>sudo</code> for <code>/bin/bash</code> and <code>crontab -e</code>, and a root cron job fetched <code>gate.php</code>.</td></tr>
+<tr><td>Disk image</td><td>The SHA-256 matched the issued hash. A deleted file listed the account, the destination IP and three staged files.</td></tr>
+</table></div></section>
+
+<section id="timeline"><h2>Log timeline (1 December)</h2>
+<ul class="timeline">
+<li><time>02:41:01–02:41:19</time><br>Ten failed SSH password attempts from 45.77.201.9, each for a different account name.</li>
+<li class="hot"><time>02:41:22</time><br>Successful SSH login for backup_svc from the same IP.</li>
+<li class="hot"><time>02:41:42</time><br>sudo used to run /bin/bash as root.</li>
+<li class="hot"><time>02:41:51</time><br>sudo used to open the root crontab.</li>
+<li class="hot"><time>02:42:06</time><br>Root cron job ran a command that fetched gate.php from 45.77.201.9.</li>
+</ul>
+<p class="note">The full timeline that combines the packet capture and disk evidence, with the kill chain and ATT&amp;CK mapping, is in the report.</p>
+</section>
+
+<section id="evidence"><h2>Evidence screenshots</h2>
+<div class="shots">
+<figure><img src="screenshots/fig01_image_hash.png" alt="SHA-256 of the disk image" loading="lazy"><figcaption>Fig. 1 – Disk image hash check</figcaption></figure>
+<figure><img src="screenshots/fig02_syn_scan.png" alt="SYN scan in Wireshark" loading="lazy"><figcaption>Fig. 2 – SYN scan from 10.10.0.50</figcaption></figure>
+<figure><img src="screenshots/fig03_open_ports.png" alt="SYN-ACK replies" loading="lazy"><figcaption>Fig. 3 – Open ports: 21, 22, 445</figcaption></figure>
+<figure><img src="screenshots/fig04_ftp_plaintext_login.png" alt="FTP login in plain text, password redacted" loading="lazy"><figcaption>Fig. 4 – FTP login in plain text (password redacted)</figcaption></figure>
+<figure><img src="screenshots/fig05_beacon_requests.png" alt="Repeated gate.php requests" loading="lazy"><figcaption>Fig. 5 – Repeated GET /gate.php requests</figcaption></figure>
+<figure><img src="screenshots/fig06_base64_decode.png" alt="Base64 decode in CyberChef" loading="lazy"><figcaption>Fig. 6 – Base64 header decoded</figcaption></figure>
+<figure><img src="screenshots/fig07_failed_ssh_logins.png" alt="Failed SSH logins" loading="lazy"><figcaption>Fig. 7 – Failed SSH logins</figcaption></figure>
+<figure><img src="screenshots/fig08_successful_login.png" alt="Successful SSH login" loading="lazy"><figcaption>Fig. 8 – Successful login</figcaption></figure>
+<figure><img src="screenshots/fig09_sudo_and_cron.png" alt="sudo and cron entries" loading="lazy"><figcaption>Fig. 9 – sudo and cron entries</figcaption></figure>
+<figure><img src="screenshots/fig10_autopsy_file_list.png" alt="Autopsy file list" loading="lazy"><figcaption>Fig. 10 – Autopsy file list</figcaption></figure>
+<figure><img src="screenshots/fig11_recovered_file.png" alt="Recovered deleted file, flag redacted" loading="lazy"><figcaption>Fig. 11 – Recovered file (flag redacted)</figcaption></figure>
+</div></section>
+
+<section id="report"><h2>Full report</h2>
+<p>The complete report has the executive summary, correlation, ATT&amp;CK mapping, risk register and recommendations.</p>
+<p><a class="btn" href="report/Operation_DarkLeaf_Report.pdf">Download the PDF report</a></p>
+<p class="note">Report to be added after grading is complete.</p>
+</section>
+</main>
+<footer>[Your name] · Tekloomy Cyber Security Internship</footer>
+</body>
+</html>
